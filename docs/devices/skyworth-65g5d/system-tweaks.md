@@ -15,6 +15,8 @@
 | 去开机广告 | 三个 `bootanimation_*.zip` 换成纯黑 1920×1080 单帧动画 | 从 `system.img` 备份取回原 zip |
 | TVDesk 系统级 | APK 放进 `/system/app/TVDesk/` | `rm -rf /system/app/TVDesk` 后重装 APK |
 | 降内存 | 禁 `com.tianci.de` / `appstore` / `teampresent` | `pm enable <包名>` |
+| 界面更跟手 | 三个 `settings ... animation_scale` 设为 0 | 改回 `1` |
+| 挡掉投放/上报域名 | `/system/etc/hosts` 加 4 条 `hoisin` 记录 | 从 `hosts.orig` 恢复 |
 
 ---
 
@@ -290,14 +292,100 @@ pm enable com.tianci.appstore
 | `/system/etc/init/rshd.rc` | 开机自启 root shell | `rm` + 重启 |
 | `/system/app/TVDesk/TVDesk.apk` | TVDesk 系统底座 | `rm -rf` + 重装 |
 | `/system/media/bootanimation*.zip` ×3 | 纯黑开机动画 | 从 `system.img` 备份取回 |
+| `/system/etc/hosts` | 屏蔽 4 个酷开投放/上报域名 | `cp /data/local/tmp/hosts.orig /system/etc/hosts` |
 | 四个包 `disabled-user` | 见上 | `pm enable` |
+
+另外两项只在 `settings` 里（不在 `/system`，随时可改回）：三个动画缩放 = 0。
 
 恢复原厂状态最快的路径：直接刷回备份里的 `system.img`（会连 root 一起带回），
 见备份目录里的 `partition-map.txt`。
 
 ---
 
-## 6. 一条命令验完
+## 6. 界面加速与广告域名
+
+### 6.1 关掉三个动画缩放（不需要 root）
+
+电视 SoC 本来就慢，系统动画占了相当一部分「卡顿感」。全部设为 0：
+
+```sh
+adb shell "settings put global window_animation_scale 0"
+adb shell "settings put global transition_animation_scale 0"
+adb shell "settings put global animator_duration_scale 0"
+```
+
+回滚：把三个值改回 `1`。
+
+> 副作用：动画消失后界面切换是「瞬切」，有人会觉得生硬。这不是性能提升，是省掉了等待感，
+> 真实帧率没变 —— 但在这类低端 SoC 上体感差别很明显。
+
+### 6.2 屏蔽酷开广告 / 数据上报域名
+
+**先找证据再动手**。把 `com.coocaa.aigc.home` 的 `classes*.dex` 抽出来跑 `strings`，
+统计出现频次最高的域名：
+
+```console
+$ strings classes*.dex | grep -Eo '[a-z0-9][a-z0-9.-]+\.(com|cn|net|tv|io|org)' \
+    | sort | uniq -c | sort -rn | head -12
+    303 com.ccos.cooui.net
+    145 io.net
+     76 com.skyworth.tv
+     30 com.ccos.cooui.com
+     20 webapp.skysrt.com
+     12 hoisin.coocaa.com
+     11 com.ccos.aios.voice.page.net
+     10 myqcloud.com
+      9 wx.coocaa.com
+```
+
+结论有两条，都很重要：
+
+1. **没有第三方广告 SDK** —— 搜 `gdt|csj|bytedance|kangle|kuaishou|umeng|applovin|mintegral`
+   零命中。广告是酷开自己投放的，走自家域名；
+2. 域名分三类：`skysrt.com` / `v-play.coocaa.com`（内容与播放）、`ccos.cooui.net`（UI 框架）、
+   `hoisin.coocaa.com` 系列（**投放与数据上报**）。只挡第三类，前两类不能碰。
+
+写入 `/system/etc/hosts`（先备份）：
+
+```sh
+# (root) 备份并写入
+cp /system/etc/hosts /data/local/tmp/hosts.orig
+cat > /system/etc/hosts <<'EOF'
+127.0.0.1       localhost
+::1             ip6-localhost
+
+127.0.0.1 hoisin.coocaa.com
+127.0.0.1 data-hoisin.coocaa.com
+127.0.0.1 beta-data-hoisin.coocaa.com
+127.0.0.1 beta-res.hoisin.coocaatv.com
+EOF
+chmod 0644 /system/etc/hosts && chown 0:0 /system/etc/hosts
+sync
+```
+
+### 6.3 验证与回滚
+
+```console
+$ adb shell "cat /system/etc/hosts"
+127.0.0.1       localhost
+::1             ip6-localhost
+127.0.0.1 hoisin.coocaa.com
+...
+```
+
+回滚一条命令：
+
+```sh
+cp /data/local/tmp/hosts.orig /system/etc/hosts && sync && reboot
+```
+
+> 老实说：开机广告的载体是第 2 节那两个 `bootanimation` zip，换黑之后就已经没有了；
+> hosts 这一层挡的是**残留的数据上报**（广告曝光/行为统计），体感上不会有变化，
+> 但能减少后台请求。别指望它「关掉某个 App 里的广告位」—— 那需要改 App 本身。
+
+---
+
+## 7. 一条命令验完
 
 ```sh
 adb shell "pm list packages -d; \
@@ -319,7 +407,7 @@ mCurrentFocus=com.gathin.tvhome/.MainActivity
 
 ---
 
-## 7. 注意事项
+## 8. 注意事项
 
 - **开机黑屏 ≠ 开机失败**：动画被换成纯黑是设计如此，判断开机是否成功看 `mCurrentFocus`
   或 `getprop sys.boot_completed`。
