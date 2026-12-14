@@ -11,6 +11,15 @@
 > - 完整漏洞清单（含 CVSS、证据快照、修复建议）在 **[docs/创维65G5D-安全漏洞清单.md](docs/创维65G5D-安全漏洞清单.md)**。
 > - 发现同类问题请**先报厂商**，给它修复窗口，再谈披露。
 
+> **2026-12-14 更新｜后来拿到了完整 root**
+> 本文记录的是「不改 `/system`」的那一版。后来又顺着同一个 provider 往前走了一步：
+> 用它的 **`chmod` 分支**把 `/data/app` 下预装应用的 `.so` 改成可写 → 换成自己的 payload
+> → 在 **uid 1000 进程**里执行代码 → 连 `/dev/socket/cmdexecutor` → **root 命令执行**；
+> 再 `mount(2)` 把 `/` 重挂 `rw`（这台机器没开 dm-verity/AVB），装上了 `su` 和开机自启的
+> root shell。新增缺陷 **V7~V9**，全过程在
+> [docs/devices/skyworth-65g5d/root.md](docs/devices/skyworth-65g5d/root.md)。
+> 下面关于「改不了 `/system`」「拿不到 root shell」的表述，是**当时**的边界，已不再成立。
+
 ---
 
 ## 一、结论：这台机器上的"权限"到底是什么
@@ -242,7 +251,10 @@ I SYSPROBE: SOCK RECV(13): gamemode:{0}
 
 代价与边界（如实记录）：
 
-- **不是 root**：改不了 `/system`、`/vendor`，装不了 Magisk，`adb root` 依旧不可用；
+- **当时不是 root**：改不了 `/system`、`/vendor`，装不了 Magisk，`adb root` 依旧不可用
+  （`adb root` 到 2026-12-14 仍然是死路 —— 固件里的 adbd 没编 `ALLOW_ADBD_ROOT`，
+  写 `ro.debuggable=1` / `ro.secure=0` 都试过；但 root 本身已经通过别的通道拿到，
+  见 [root.md](docs/devices/skyworth-65g5d/root.md)）；
 - V2 造出来的文件**内容不可控**，只能当开关用；
 - 一次固件 OTA 就可能把这些路径全部修掉 / 换个位置，所以 TVDesk 里对每条链路都做了**失败降级**
   （属性写不进去就退回 `set-home-activity`，见 `MainActivity.armHomeProps()`）。
@@ -299,8 +311,8 @@ com.gathin.tvhome
 
 | 能做 | 不能做 |
 |---|---|
-| 改开机拉起谁（组合条件） | 改 `/system`、`/vendor`（只读） |
-| 以 system 身份建目录 / 装包 / 重启 | 拿 root shell（`ro.debuggable=0`、无 `su`） |
+| 改开机拉起谁（组合条件） | 改 `/system`、`/vendor`（只读）<br>**→ 2026-12-14 已推翻，见 [root.md](docs/devices/skyworth-65g5d/root.md)** |
+| 以 system 身份建目录 / 装包 / 重启 | 拿 root shell（`ro.debuggable=0`、无 `su`）<br>**→ 2026-12-14 已推翻（V7~V9 + init 服务）** |
 | 静默装包（关安装校验） | 读 `/data/ccos` 里的文件（`system:system 0700`） |
 | 注入按键、读设备状态（V4） | 装 Magisk / 改 boot.img / 解锁 BL |
 | 启停任意 init 服务（V3） | 绕过 DRM / 付费（没试过，也不打算） |

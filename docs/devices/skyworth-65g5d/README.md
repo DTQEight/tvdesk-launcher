@@ -6,6 +6,9 @@
 这个目录记录判据、按键实测结果和最终实现。完整排查过程（含两次错误假设）见
 [standby-black-screen.md](standby-black-screen.md)。
 
+权限侧另有一篇：[root.md](root.md) —— 2026-12-14 从 system(1000) 打通到
+**uid 0 + 全 capability**，并把 root shell 做成开机自启（`/system` 可重挂 rw，机器没开 verity）。
+
 ## 设备基线
 
 | 项 | 值 |
