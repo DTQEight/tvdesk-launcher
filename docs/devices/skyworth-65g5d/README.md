@@ -8,6 +8,8 @@
 
 权限侧另有一篇：[root.md](root.md) —— 2026-12-14 从 system(1000) 打通到
 **uid 0 + 全 capability**，并把 root shell 做成开机自启（`/system` 可重挂 rw，机器没开 verity）。
+拿到 root 之后的落地改造记在 [system-tweaks.md](system-tweaks.md)：防 OTA、去开机广告、
+TVDesk 系统化、降常驻内存。
 
 ## 设备基线
 

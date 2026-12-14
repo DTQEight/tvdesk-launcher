@@ -348,6 +348,10 @@ $ adb shell ls -l /system/bin/su /system/etc/init/rshd.rc
 -rw-r--r-- 1 root root  151 /system/etc/init/rshd.rc
 ```
 
+> 2026-12-15 追加：后续又做了四项系统级改造（防 OTA、去开机广告、TVDesk 放 `/system/app`、
+> 禁用三个厂商常驻包），`/system` 上的改动从两处变成五处，完整清单和回滚方式见
+> [system-tweaks.md](system-tweaks.md) 第 5 节。
+
 要退回「11 月那版」的状态（注意：**不能用 `su` 做**，它没有 capability，`mount` 和删 `/system` 都会失败）：
 
 ```bash
