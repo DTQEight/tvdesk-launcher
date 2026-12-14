@@ -1,0 +1,21 @@
+# 安装位置：/system/etc/init/rshd.rc
+#
+# 作用：开机拉起一个监听 2323 的 root shell。
+# 关键点：
+#   - 由 init 拉起 → bounding set 完整 → 这是「真 root」（CapEff=3fffffffff）
+#   - 不要加 -t：本机 toybox 的 netcat 会报 "No 'L' with 't'"
+#   - 没有 pty，连上时会先出现两行 tty 提示，不影响使用
+#   - seclabel 用 u:r:shell:s0（本机 SELinux 是 Permissive，域不拦）
+#
+# 访问：
+#   telnet 192.168.31.124 2323
+#   adb shell "toybox nc 127.0.0.1 2323"
+#
+# 注意：2323 无认证。只想给自己用就把 -p 前面加 "-s 127.0.0.1"，
+# 然后通过 adb shell 或 adb forward 访问。
+
+service rshd /system/bin/toybox netcat -p 2323 -L /system/bin/sh -i
+    class late_start
+    user root
+    group root system
+    seclabel u:r:shell:s0
